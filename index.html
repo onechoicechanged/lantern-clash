@@ -108,6 +108,41 @@ body.lc-land #combo{top:17%;right:12px}
 body.lc-land #hubMap{height:min(36vw,400px)!important}
 body.lc-land #v3Body{max-height:58vw!important}
 body.lc-land #bootGate .box{max-width:560px}
+
+/* --- landscape stuck-screen fix 2026-12-27 ---
+   Root causes: body touch-action:none intersected and killed card scrolling;
+   flex card min-height:auto let card overflow viewport top/bottom unreachable. */
+html,body,#lcStage,#app{touch-action:pan-x pan-y}
+canvas,#pad,#pad button,#landscapeBtn{touch-action:none}
+.panel{align-items:center;min-height:0}
+.card{max-height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.panel,.char,.panel button,#bootGate{overflow-y:auto;touch-action:pan-x pan-y}
+#bootGate{max-height:100%}
+@media(orientation:landscape) and (max-height:560px){
+ .panel{padding:6px 8px}
+ .card{padding:8px 14px;border-radius:14px}
+ h1{font-size:27px;letter-spacing:2px}
+ .sub{margin:3px 0 6px;font-size:12.5px}
+ .grid{grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:5px;margin:6px 0}
+ .char{padding:5px 3px}.char .dot{width:22px;height:22px;margin-bottom:2px}
+ .char b{font-size:12px}.char small{font-size:10px}
+ #bio{min-height:0;padding:6px 8px;font-size:12.5px;line-height:1.35}
+ button{padding:7px 11px;font-size:13.5px;margin:2px}
+ .story{font-size:17px}.vs{font-size:24px;margin:6px 0}
+ #hubMap{height:min(34vh,260px)!important}
+ #v3Body{max-height:52vh!important}
+}
+body.lc-land .panel{padding:6px 8px}
+body.lc-land .card{padding:8px 14px;border-radius:14px;max-height:100%}
+body.lc-land h1{font-size:27px;letter-spacing:2px}
+body.lc-land .sub{margin:3px 0 6px;font-size:12.5px}
+body.lc-land .grid{grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:5px;margin:6px 0}
+body.lc-land .char{padding:5px 3px}
+body.lc-land .char .dot{width:22px;height:22px;margin-bottom:2px}
+body.lc-land #bio{min-height:0;padding:6px 8px;font-size:12.5px;line-height:1.35}
+body.lc-land button{padding:7px 11px;font-size:13.5px;margin:2px}
+body.lc-land #hubMap{height:min(34vw,260px)!important}
+body.lc-land #v3Body{max-height:52vw!important}
 </style></head><body>
 <div id="bootGate"><div class="box"><div class="lamp">🏮</div><h1>LANTERN <span>CLASH</span></h1>
 <p class="sub">Story fighting RPG — 19 fighters, origin sagas, team-up rescues.</p>
@@ -1979,7 +2014,7 @@ requestAnimationFrame(loop);
   document.body.classList.toggle('lc-land',forced);
   stage.style.setProperty('--lc-stage-w',(forced?d.h:d.w)+'px');
   stage.style.setProperty('--lc-stage-h',(forced?d.w:d.h)+'px');
-  btn.textContent=forced?'\u27F3 PORTRAIT':'\u27F3 LANDSCAPE';
+  btn.textContent=forced?'\u27F3 PORTRAIT':(portrait?'\u27F3 LANDSCAPE':'LANDSCAPE \u2713');
   btn.setAttribute('aria-pressed',forced?'true':'false');
   window.__LC_LANDSCAPE=forced;
   if(notify){[0,90,300].forEach(function(ms){
@@ -1999,6 +2034,41 @@ requestAnimationFrame(loop);
  ['resize','orientationchange'].forEach(function(ev){
   window.addEventListener(ev,function(){apply(false);});});
  if(window.visualViewport)visualViewport.addEventListener('resize',function(){apply(false);});
+
+ /* Rotated stage: native touch scrolling does not follow the CSS rotation,
+    so drag-scroll cards manually. Finger right (physical) = element up. */
+ var drag=null;
+ document.addEventListener('pointerdown',function(e){
+  if(!forced)return;
+  var card=e.target&&e.target.closest?e.target.closest('.card'):null;
+  if(card)drag={card:card,x:e.clientX,y:e.clientY,top:card.scrollTop,moved:0};
+ },{passive:true});
+ document.addEventListener('pointermove',function(e){
+  if(!drag||!forced)return;
+  var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.moved=Math.max(drag.moved,Math.abs(dx),Math.abs(dy));
+  drag.card.scrollTop=drag.top+dx;
+ },{passive:true});
+ ['pointerup','pointercancel'].forEach(function(ev){
+  document.addEventListener(ev,function(){
+   if(drag&&drag.moved>10){var kill=function(e){e.stopPropagation();e.preventDefault();};
+    document.addEventListener('click',kill,{capture:true,once:true});
+    setTimeout(function(){document.removeEventListener('click',kill,{capture:true});},350);}
+   drag=null;
+  },{passive:true});
+ });
+
+ document.addEventListener('touchstart',function(e){
+  if(!forced||!e.touches[0])return;
+  var t=e.touches[0],card=t.target&&t.target.closest?t.target.closest('.card'):null;
+  if(card)drag={card:card,x:t.clientX,y:t.clientY,top:card.scrollTop,moved:0};
+ },{passive:true});
+ document.addEventListener('touchmove',function(e){
+  if(!drag||!forced||!e.touches[0])return;
+  var t=e.touches[0],dx=t.clientX-drag.x;
+  drag.moved=Math.max(drag.moved,Math.abs(dx));
+  drag.card.scrollTop=drag.top+dx;
+ },{passive:true});
  window.__lcToggleLandscape=function(){btn.click();return forced;};
  apply(true);
 })();
